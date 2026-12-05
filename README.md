@@ -63,11 +63,43 @@ received length and all bytes. RGB forwarding to a Rive dashboard has been
 confirmed working on a user's vehicle. Effect subdivisions, section labels,
 and compatibility with other vehicle/software variants remain unverified.
 
+## Two connected devices
+
+Two paired app devices can receive CAN data simultaneously, alongside the
+independent Tesla BLE connection. Both encrypted app devices can send vehicle
+commands, configure the bridge, and initiate firmware updates independently.
+Writing does not require a CAN notification subscription.
+
+Both devices receive the same CAN stream using a shared CAN filter. Either
+device can replace the filter; the latest accepted filter write wins.
+Each link uses its own negotiated MTU. CAN notifications wait for MTU exchange
+on each link independently, so pairing a second phone does not interrupt the
+first phone's stream. Tesla status notifications go to every
+subscriber of the status characteristic, including devices without a CAN subscription.
+Keepalive pings are accepted from both devices. Vehicle commands use the
+existing command queue.
+
+Firmware updates pause CAN streaming on both links. Only one OTA transfer can
+run at a time; its initiating device owns data writes, aborts, and status
+notifications. Other devices cannot replace or modify that transfer, and their
+disconnects do not abort it. The transfer aborts if its owner disconnects.
+
+Advertising continues until both app slots are occupied. To pair the second
+device, open the existing pairing window from either device. If both slots
+are occupied, pairing mode disconnects the other device to make room unless
+that device owns an OTA transfer.
+
+Run the host regression tests with `bash tools/test/run_ble_clients_test.sh`.
+
+The same two-device support is available in listen-only builds.
+`CONFIG_DASHKIT_LISTEN_ONLY=y` still keeps both CAN controllers passive and
+rejects driver transmit requests; vehicle controls and automations remain disabled.
+
 ## More features
 
 - 🔑 **Tesla BLE key**: DashKit can enroll as a Tesla BLE key, with the car provisioned and paired from DashPilot. It reports presence, lock, sleep, charging and climate state to the app.
 - ⬆️ **OTA updates** from DashPilot. If a new image crash-loops, the device rolls back to the previous one.
-- 🔒 **Secure pairing**: only an already-paired phone can open a pairing window. Up to 3 phones can be bonded, with one active connection at a time.
+- 🔒 **Secure pairing**: only an already-paired phone can open a pairing window. Up to 8 phones can be bonded, with two app connections active at a time.
 - 🧹 **Factory reset**: hold 5 fingers on the center screen to clear all bonds and reboot.
 - 🔘 **BTHome buttons** (experimental): use a Shelly BLU button as a physical trigger, e.g. to open the glovebox.
 
